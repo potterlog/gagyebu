@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { currentYm, todayStr, won } from '../format.js';
-import { GROUPS, useStore } from '../store.jsx';
+import { GROUPS, useStore, PAYS } from '../store.jsx';
 import Icon from './Icons.jsx';
 
 export default function Settings({ onBack }) {
@@ -261,12 +261,12 @@ function DataSection() {
   const { allTransactions, catById } = useStore();
 
   const exportCsv = () => {
-    const rows = [['날짜', '구분', '분류', '금액', '메모']];
+    const rows = [['날짜', '구분', '분류', '금액', '결제', '메모']];
     const list = allTransactions.filter((t) => !t.deleted).sort((a, b) => (a.date < b.date ? -1 : 1));
     for (const t of list) {
       const cat = catById[t.categoryId];
       const kind = t.type === 'income' ? '수입' : cat?.group === 'fixed' ? '고정지출' : '변동지출';
-      rows.push([t.date, kind, cat?.name ?? '', t.amount, t.memo ?? '']);
+      rows.push([t.date, kind, cat?.name ?? '', t.amount, PAYS[t.pay] ?? '', t.memo ?? '']);
     }
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });

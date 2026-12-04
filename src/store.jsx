@@ -3,6 +3,9 @@ import { getAll, put, putMany, SEED_TIME, onDbBlocked } from './db.js';
 import { isConfigured, lastSyncedAt, signIn, signOutUser, syncNow, watchUser } from './sync.js';
 import { addMonths, currentYm, daysIn, pad, todayStr, uid } from './format.js';
 
+// 결제 수단 (지출에만 적는다)
+export const PAYS = { card: '카드', account: '계좌', cash: '현금' };
+
 export const GROUPS = {
   income: '수입',
   fixed: '고정지출',
@@ -205,7 +208,7 @@ export function StoreProvider({ children }) {
     () => ({
       saveTransaction: (tx) => upsert('transactions', { id: uid(), ...tx }),
       // 할부: 총액을 개월 수로 나눠 첫 결제일부터 매달 같은 날에 기록한다. 나머지 원 단위는 첫 달에 더한다.
-      saveInstallment: async ({ amount, months, date, memo, categoryId }) => {
+      saveInstallment: async ({ amount, months, date, memo, categoryId, pay }) => {
         const groupId = uid();
         const base = Math.floor(amount / months);
         const first = amount - base * (months - 1);
@@ -227,6 +230,7 @@ export function StoreProvider({ children }) {
             installmentOf: months,
             installmentTotal: amount,
             installmentTitle: title,
+            ...(pay ? { pay } : {}),
             deleted: false,
             updatedAt: now,
           };

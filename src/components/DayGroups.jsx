@@ -1,5 +1,5 @@
 import { num } from '../format.js';
-import { useStore } from '../store.jsx';
+import { PAYS, useStore } from '../store.jsx';
 
 const WEEK = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 
@@ -45,8 +45,13 @@ export default function DayGroups({ rows, onSelect, empty }) {
                   </span>
                   <span className="dr-what">
                     <span className="dr-title">{t.memo || cat?.name || '기록'}</span>
-                    {t.recurringKey && <span className="dr-sub">매달 자동 기록</span>}
-                    {t.installmentId && <span className="dr-sub">총 {num(t.installmentTotal)}원 할부</span>}
+                    {(() => {
+                      const sub = [];
+                      if (PAYS[t.pay]) sub.push(PAYS[t.pay]);
+                      if (t.recurringKey) sub.push('매달 자동 기록');
+                      if (t.installmentId) sub.push(`총 ${num(t.installmentTotal)}원 할부`);
+                      return sub.length ? <span className="dr-sub">{sub.join(' · ')}</span> : null;
+                    })()}
                   </span>
                   <span className={`dr-amt ${income ? 'in' : 'out'}`}>{num(t.amount)}원</span>
                 </button>

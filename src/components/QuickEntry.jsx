@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { num, todayStr } from '../format.js';
-import { GROUPS, useStore } from '../store.jsx';
+import { GROUPS, PAYS, useStore } from '../store.jsx';
+
+const PAY_KEY = 'gagyebu.lastPay';
+const lastPay = () => {
+  try {
+    return localStorage.getItem(PAY_KEY) || 'card';
+  } catch {
+    return 'card';
+  }
+};
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'del'];
 
@@ -15,6 +24,8 @@ export default function QuickEntry({ editing, onClose }) {
   const [hint, setHint] = useState('');
   const [adding, setAdding] = useState(null); // 새 분류를 만들 그룹
   const [months, setMonths] = useState(1); // 할부 개월 수 (1 = 일시불)
+  // 결제 수단: 새 기록은 지난번에 고른 것, 고칠 때는 그 기록의 것 (예전 기록은 비어 있을 수 있음)
+  const [pay, setPay] = useState(editing ? (editing.pay ?? null) : lastPay());
   const isInstallment = Boolean(editing?.installmentId);
 
   useEffect(() => {
@@ -39,19 +50,28 @@ export default function QuickEntry({ editing, onClose }) {
       setHint('금액을 먼저 입력해 주세요');
       return;
     }
-    if (!editing && type === 'expense' && months > 1) {
-      await saveInstallment({ amount: value, months, date, memo: memo.trim(), categoryId: cat.id });
+    const isExpense = cat.group !== 'income';
+    if (isExpense && pay && !editing) {
+      try {
+        localStorage.setItem(PAY_KEY, pay);
+      } catch {}
+    }
+    if (!editing && isExpense && pay === 'card' && months > 1) {
+      await saveInstallment({ amount: value, months, date, memo: memo.trim(), categoryId: cat.id, pay });
       onClose();
       return;
     }
-    await saveTransaction({
+    const rec = {
       ...(editing ?? {}),
-      type: cat.group === 'income' ? 'income' : 'expense',
+      type: isExpense ? 'expense' : 'income',
       amount: value,
       categoryId: cat.id,
       date,
       memo: memo.trim(),
-    });
+    };
+    if (isExpense && pay) rec.pay = pay;
+    else delete rec.pay;
+    await saveTransaction(rec);
     onClose();
   };
 
@@ -109,21 +129,40 @@ export default function QuickEntry({ editing, onClose }) {
           />
         </div>
 
-        {!editing && type === 'expense' && (
-          <div className="installment-row">
-            <label htmlFor="installment-months">결제 방식</label>
-            <select id="installment-months" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
-              <option value={1}>일시불</option>
-              {Array.from({ length: 35 }, (_, i) => i + 2).map((n) => (
-                <option key={n} value={n}>
-                  {n}개월 할부
-                </option>
+        {type === 'expense' && (
+          <div className="pay-row">
+            <span className="pay-label">결제</span>
+            <div className="pay-seg" role="radiogroup" aria-label="결제 수단">
+              {Object.entries(PAYS).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={pay === id}
+                  className={pay === id ? 'on' : ''}
+                  onClick={() => {
+                    setPay(pay === id && editing ? null : id);
+                    if (id !== 'card') setMonths(1);
+                  }}
+                >
+                  {label}
+                </button>
               ))}
-            </select>
-            {months > 1 && (
-              <span className="installment-preview">{value ? `매달 약 ${num(perMonth)}원 × ${months}개월` : `${months}개월로 나눠 매달 기록`}</span>
+            </div>
+            {!editing && pay === 'card' && (
+              <select id="installment-months" aria-label="할부" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+                <option value={1}>일시불</option>
+                {Array.from({ length: 35 }, (_, i) => i + 2).map((n) => (
+                  <option key={n} value={n}>
+                    {n}개월 할부
+                  </option>
+                ))}
+              </select>
             )}
           </div>
+        )}
+        {!editing && type === 'expense' && pay === 'card' && months > 1 && (
+          <p className="installment-preview">{value ? `매달 약 ${num(perMonth)}원 × ${months}개월` : `${months}개월로 나눠 매달 기록`}</p>
         )}
         {isInstallment && (
           <p className="installment-note">
@@ -135,7 +174,7 @@ export default function QuickEntry({ editing, onClose }) {
           {hint ||
             (editing
               ? '분류를 누르면 고친 내용이 저장돼요'
-              : months > 1 && type === 'expense'
+              : months > 1 && type === 'expense' && pay === 'card'
                 ? '분류를 누르면 첫 달부터 매달 같은 날에 나눠서 기록돼요'
                 : '분류를 누르면 바로 저장돼요')}
         </p>
