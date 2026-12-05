@@ -72,7 +72,7 @@ function FixedRules() {
   const [form, setForm] = useState(null);
 
   const startNew = () =>
-    setForm({ categoryId: fixedCats[0]?.id ?? '', name: '', amount: '', day: '', auto: true, thisMonth: true });
+    setForm({ categoryId: fixedCats[0]?.id ?? '', name: '', amount: '', day: '', pay: 'card', auto: true, thisMonth: true });
 
   return (
     <div className="panel">
@@ -89,7 +89,7 @@ function FixedRules() {
               >
                 <span className="rule-name">{r.name || catById[r.categoryId]?.name}</span>
                 <span className="rule-sub">
-                  매달 {r.day}일, {r.auto ? '자동 기록' : '자동 기록 꺼짐'}
+                  매달 {r.day}일{PAYS[r.pay] ? ` · ${PAYS[r.pay]}` : ''}, {r.auto ? '자동 기록' : '자동 기록 꺼짐'}
                 </span>
               </button>
               <span className="rule-amt">{won(r.amount)}</span>
@@ -149,6 +149,23 @@ function FixedRules() {
                 onChange={(e) => setForm({ ...form, day: e.target.value.replace(/\D/g, '').slice(0, 2) })}
               />
             </label>
+          </div>
+          <div className="rule-pay">
+            <span>결제 수단</span>
+            <div className="pay-seg" role="radiogroup" aria-label="결제 수단">
+              {Object.entries(PAYS).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.pay === id}
+                  className={form.pay === id ? 'on' : ''}
+                  onClick={() => setForm({ ...form, pay: form.pay === id ? null : id })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           <label className="check">
             <input type="checkbox" checked={form.auto} onChange={(e) => setForm({ ...form, auto: e.target.checked })} />

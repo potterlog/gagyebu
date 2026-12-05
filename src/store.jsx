@@ -56,6 +56,7 @@ export function runRecurring(rules, transactions) {
           date,
           memo: r.name || '',
           recurringKey: key,
+          ...(PAYS[r.pay] ? { pay: r.pay } : {}),
           deleted: false,
           updatedAt: Date.now(),
         });
@@ -335,7 +336,26 @@ export function StoreProvider({ children }) {
         await upsert('categories', { ...other, order: cat.order });
       },
       saveRule: async (rule) => {
+        const before = rule.id ? rawRef.current.recurring.find((r) => r.id === rule.id) : null;
         const saved = await upsert('recurring', { id: uid(), ...rule });
+        // 결제 수단을 바꾸면 이 항목으로 이미 적힌 기록에도 반영 (따로 바꿔 둔 기록은 그대로)
+        if (before && (before.pay ?? null) !== (saved.pay ?? null)) {
+          const now = Date.now();
+          const changed = rawRef.current.transactions
+            .filter((t) => !t.deleted && t.recurringKey?.startsWith(`${saved.id}:`) && (t.pay ?? null) === (before.pay ?? null))
+            .map((t) => {
+              const next = { ...t, updatedAt: now };
+              if (saved.pay) next.pay = saved.pay;
+              else delete next.pay;
+              return next;
+            });
+          if (changed.length) {
+            await putMany('transactions', changed);
+            const byId = new Map(changed.map((t) => [t.id, t]));
+            setRaw((r) => ({ ...r, transactions: r.transactions.map((t) => byId.get(t.id) ?? t) }));
+            schedulePush();
+          }
+        }
         const auto = runRecurring([saved], rawRef.current.transactions);
         await addMany('transactions', auto);
         return saved;
